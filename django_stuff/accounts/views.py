@@ -17,15 +17,15 @@ class SignUpView(CreateView):
     success_url = reverse_lazy("login")
     template_name = "registration/signup.html"
 
-# Django defning the endpoint for whats available
+# Django defining the endpoint for what dates are available
 @login_required
 def order_meta(request):
     """Return filter options sourced directly from the database."""
     days = (
         Combined_Orders.objects.exclude(date__isnull=True)
-        .order_by("date")
-        .values_list("date", flat=True)
-        .distinct()
+        .order_by("date") # puts the dates in order
+        .values_list("date", flat=True) #retrieves only the date values and returns them as a flat list instead of a list of tuples
+        .distinct() #removes duplicates
     )
     restaurants = (
         Restaurant.objects.exclude(restaurant__isnull=True)
@@ -33,10 +33,13 @@ def order_meta(request):
         .order_by("restaurant_id")
         .values_list("restaurant", flat=True)
     )
-    return JsonResponse({
+    return JsonResponse( # we're asking this dictionary to be converted to JSON
+        # Here's a dictionary with two keys
+        {
         "days": [day.isoformat() for day in days],
         "restaurants": list(restaurants),
-    })
+    }
+    )
 
 # Django defning the endpoint for the actual data
 @login_required

@@ -27,13 +27,13 @@ export default function Dashboard({ isAdmin = false }) {
   useEffect(() => {
     let cancelled = false;
     fetch("/api/order-meta/")
-      .then((response) => {
+      .then((response) => { // response is a Javascript variable that represents the HTTP response from the fetch request. It contains information about the response, such as status code, headers, and the body of the response.
         if (!response.ok) throw new Error(`Database options request failed (${response.status})`);
-        return response.json();
+        return response.json(); // parses the response as JSON, meaning it 
       })
-      .then((meta) => {
+      .then((meta) => { // meta is the parsed JSON object 
         if (cancelled) return;
-        const names = meta.restaurants || [];
+        const names = meta.restaurants || []; //
         setRestaurantNames(names);
         setSelected(names);
         setDays(meta.days || []);

@@ -1,7 +1,7 @@
 import "./Sidebar.css";
 
 export default function Sidebar({
-  // these are the 7 props Sidebar receives from Dashboard. Sidebar doesn't receive these from Django but from the parent component Dashboard.
+  // these are the 7 props Sidebar receives from Dashboard. Sidebar doesn't receive these from Django but from the parent component Dashboard
   restaurantNames = [],
   selected = [], // The selected prop is updated by the parent component using useState
   onToggleRestaurant,
@@ -17,7 +17,7 @@ export default function Sidebar({
   ];
 
   return (
-    <aside style={{ position: 'sticky', top: 0, height: '100vh' }}>
+    <aside style={{ position: 'sticky', top: 0, height: '100vh' }}> // position is sticky
   {
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -44,10 +44,11 @@ export default function Sidebar({
         // the most important part of sidebar component
         {restaurantNames.length === 0 ? (
           <p className="sidebar-empty">No restaurants returned by the database.</p>
-        ) : restaurantNames.map((name) => ( // creates a checkbox for each restaurant name
+        ) : restaurantNames.map((name) => ( // loops through available restaurants and creates a checkbox for each restaurant name
           <label key={name} className="sidebar-option">
             <input type="checkbox" checked={selected.includes(name)} onChange={() => onToggleRestaurant(name)} />
             // calling onToggleRestaurant here runs toggleRestaurant function from Dashboard.jsx
+            // checked= part checks if the restaurant name is in the selected array. If it is, the checkbox is checked. If not, it is unchecked.
             <span>{name}</span>
           </label>
         ))}
