@@ -17,7 +17,7 @@ export default function Sidebar({
   ];
 
   return (
-    <aside style={{ position: 'sticky', top: 0, height: '100vh' }}> // position is sticky
+    <aside style={{ position: 'sticky', top: 0, height: '100vh' }}> {/* position is sticky */}
   {
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -41,14 +41,14 @@ export default function Sidebar({
           </div>
         </div>
 
-        // the most important part of sidebar component
+        {/* the most important part of sidebar component */}
         {restaurantNames.length === 0 ? (
           <p className="sidebar-empty">No restaurants returned by the database.</p>
         ) : restaurantNames.map((name) => ( // loops through available restaurants and creates a checkbox for each restaurant name
           <label key={name} className="sidebar-option">
             <input type="checkbox" checked={selected.includes(name)} onChange={() => onToggleRestaurant(name)} />
-            // calling onToggleRestaurant here runs toggleRestaurant function from Dashboard.jsx
-            // checked= part checks if the restaurant name is in the selected array. If it is, the checkbox is checked. If not, it is unchecked.
+            {/* calling onToggleRestaurant here runs toggleRestaurant function from Dashboard.jsx */}
+            {/* checked= part checks if the restaurant name is in the selected array. If it is, the checkbox is checked. If not, it is unchecked. */}
             <span>{name}</span>
           </label>
         ))}
