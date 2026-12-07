@@ -10,7 +10,74 @@ Original file is located at
 import pandas as pd
 import os
 
+
+def map_location_codes(df):
+    location_codes = {
+        'subway': '1',
+        'chesters chicken': '2',
+        'scotsmans corner': '3',
+        'campus carnitas': '4',
+        'lotus kitchen': '5',
+        'sage pizza': '6',
+        'shake smart': '7',
+    }
+    if 'Location' in df.columns:
+        normalized_locations = (
+            df['Location'].astype('string').str.strip().str.casefold().str.replace("'", '', regex=False)
+        )
+        mapped_locations = normalized_locations.map(location_codes)
+        df['Location'] = mapped_locations.where(mapped_locations.notna(), df['Location'])
+    return df
+
+
+def map_order_type_codes(df):
+    order_type_codes = {'kiosk': '1', 'mobile': '2'}
+    if 'Order_Type' in df.columns:
+        normalized_order_types = df['Order_Type'].astype('string').str.strip().str.casefold()
+        mapped_order_types = normalized_order_types.map(order_type_codes)
+        df['Order_Type'] = mapped_order_types.where(mapped_order_types.notna(), df['Order_Type'])
+    return df
+
+
+def replace_time_period_column(df):
+    if 'Time_Period' not in df.columns:
+        return df
+
+    time_parts = df['Time_Period'].astype('string').str.extract(r'^\s*(\d{1,2}):(\d{2})')
+    hours = pd.to_numeric(time_parts[0], errors='coerce')
+    minutes = pd.to_numeric(time_parts[1], errors='coerce')
+    valid_times = hours.between(0, 23) & minutes.between(0, 59)
+    invalid_times = df['Time_Period'].notna() & ~valid_times.fillna(False)
+    if invalid_times.any():
+        raise ValueError("Invalid Time_Period values; expected times in HH:MM format.")
+
+    df['Time_Period_Hour'] = hours.where(hours != 0, 24).astype('Int64')
+    df['Time_Period_Quarter'] = (minutes // 15 + 1).astype('Int64')
+    return df.drop(columns=['Time_Period'])
+
+
 def process_pipeline(raw_data_path, kiosk_data_path):
+    if not raw_data_path:
+        if not kiosk_data_path:
+            print("No input files provided. Pipeline skipped.")
+            return
+        if not os.path.exists(kiosk_data_path):
+            print(f"Error: Kiosk data file '{kiosk_data_path}' was not found. Pipeline cannot proceed.")
+            return
+
+        print("\nSkipping mobile data processing because no path was provided.")
+        print("Starting Step 3: Exporting Kiosk Data...")
+        df_kiosk = pd.read_csv(kiosk_data_path)
+        df_kiosk = map_location_codes(df_kiosk)
+        if 'Avg_No_Items' in df_kiosk.columns:
+            df_kiosk = df_kiosk.drop(columns=['Avg_No_Items'])
+        df_kiosk = replace_time_period_column(df_kiosk)
+        df_kiosk = map_order_type_codes(df_kiosk)
+        df_kiosk = df_kiosk.drop(columns=['Days'], errors='ignore')
+        df_kiosk.to_csv('Complete_Orders.csv', index=False)
+        print("The kiosk dataset has been exported to 'Complete_Orders.csv'.")
+        return
+
     # Verify that the raw mobile data file exists before starting
     if not os.path.exists(raw_data_path):
         print(f"Error: Raw mobile data file '{raw_data_path}' was not found. Pipeline cannot proceed.")
@@ -47,23 +114,29 @@ def process_pipeline(raw_data_path, kiosk_data_path):
 
     df = split_times(df)
     df.columns = df.columns.str.strip()
+    df = map_location_codes(df)
 
     # Calculate elapsed time in seconds
     df['Elapsed_Time'] = (pd.to_timedelta(df['FinishedTime'].astype(str)) - pd.to_timedelta(df['StartTime'].astype(str))).dt.total_seconds()
     df = df[df['Elapsed_Time'] >= 0]
+    df = map_order_type_codes(df)
+    df = df.drop(columns=['Days'], errors='ignore')
+    start_time_parts = pd.to_timedelta(df['StartTime'].astype(str)).dt.components
+    df['Time_Period_Hour'] = start_time_parts['hours'].where(start_time_parts['hours'] != 0, 24).astype('Int64')
+    df['Time_Period_Quarter'] = (start_time_parts['minutes'] // 15 + 1).astype('Int64')
 
     # Save Complete_Data.csv
     df.to_csv('Complete_Data.csv', index=False)
     print("Complete_Data.csv has been created in the current directory.")
 
     # Save separate files for each location
-    unique_locations = df['Location'].unique()
-    for location in unique_locations:
-        location_df = df[df['Location'] == location]
-        sanitized_location = location.replace('/', '_').replace('\\', '_').replace(':', '_').replace('*', '_').replace('?', '_').replace('"', '_').replace('<', '_').replace('>', '_').replace('|', '_')
-        filename = f"{sanitized_location}_Data.csv"
-        location_df.to_csv(filename, index=False)
-        print(f"Created '{filename}' with data for {location}")
+    # unique_locations = df['Location'].unique()
+    # for location in unique_locations:
+    #     location_df = df[df['Location'] == location]
+    #     sanitized_location = location.replace('/', '_').replace('\\', '_').replace(':', '_').replace('*', '_').replace('?', '_').replace('"', '_').replace('<', '_').replace('>', '_').replace('|', '_')
+    #     filename = f"{sanitized_location}_Data.csv"
+    #     location_df.to_csv(filename, index=False)
+    #     print(f"Created '{filename}' with data for {location}")
 
     # --- STEP 2: Aggregate & Format into 15-Minute Intervals ---
     print("\nStarting Step 2: Resampling and formatting into 15-minute intervals...")
@@ -98,15 +171,15 @@ def process_pipeline(raw_data_path, kiosk_data_path):
 
     # Format extra time/day columns
     df_grouped['Date'] = df_grouped['Interval_Start'].dt.strftime('%-m/%-d/%Y')
-    start_time_str = df_grouped['Interval_Start'].dt.strftime('%-H:%M')
-    end_time_str = (df_grouped['Interval_Start'] + pd.Timedelta(minutes=14)).dt.strftime('%-H:%M')
-    df_grouped['Time_Period'] = start_time_str + ' - ' + end_time_str
-    df_grouped['Days'] = df_grouped['Interval_Start'].dt.strftime('%a')
+    interval_hours = df_grouped['Interval_Start'].dt.hour
+    df_grouped['Time_Period_Hour'] = interval_hours.where(interval_hours != 0, 24).astype('Int64')
+    df_grouped['Time_Period_Quarter'] = (df_grouped['Interval_Start'].dt.minute // 15 + 1).astype('Int64')
     df_grouped['Order_Type'] = 'Mobile'
 
     # Order columns (removed 'Avg_No_Items')
-    final_cols = ['Date', 'Time_Period', 'Number_Of_Orders', 'Avg_Bump_Time', 'Low_Bump', 'High_Bump', 'Days', 'Location', 'Order_Type']
+    final_cols = ['Date', 'Time_Period_Hour', 'Time_Period_Quarter', 'Number_Of_Orders', 'Avg_Bump_Time', 'Low_Bump', 'High_Bump', 'Location', 'Order_Type']
     df_formatted = df_grouped[final_cols]
+    df_formatted = map_order_type_codes(df_formatted)
 
     # Save to Mobile_15.csv
     df_formatted.to_csv('Mobile_15.csv', index=False)
@@ -117,12 +190,16 @@ def process_pipeline(raw_data_path, kiosk_data_path):
         print("\nStarting Step 3: Appending Kiosk Data...")
         df_mobile = pd.read_csv('Mobile_15.csv')
         df_kiosk = pd.read_csv(kiosk_data_path)
+        df_kiosk = map_location_codes(df_kiosk)
 
         # In case the kiosk dataset has 'Avg_No_Items', we drop it if it exists
         if 'Avg_No_Items' in df_kiosk.columns:
             df_kiosk = df_kiosk.drop(columns=['Avg_No_Items'])
+        df_kiosk = replace_time_period_column(df_kiosk)
+        df_kiosk = df_kiosk.drop(columns=['Days'], errors='ignore')
 
         df_complete_orders = pd.concat([df_mobile, df_kiosk], ignore_index=True)
+        df_complete_orders = map_order_type_codes(df_complete_orders)
         df_complete_orders.to_csv('Complete_Orders.csv', index=False)
 
         print("The merged dataset has been exported to 'Complete_Orders.csv'")
@@ -138,6 +215,7 @@ def process_pipeline(raw_data_path, kiosk_data_path):
     else:
         print(f"\nSkipped Step 3: Kiosk dataset '{kiosk_data_path}' was not found. Saving only Mobile results.")
         df_mobile = pd.read_csv('Mobile_15.csv')
+        df_mobile = map_order_type_codes(df_mobile)
         df_mobile.to_csv('Complete_Orders.csv', index=False)
         print("Copied 'Mobile_15.csv' directly to 'Complete_Orders.csv' since Kiosk data was missing.")
 
@@ -148,30 +226,36 @@ def process_pipeline(raw_data_path, kiosk_data_path):
 raw_input_path = input("Enter the path to the mobile data file: ").strip()
 
 # Safely open and read the file
-try:
-    with open(raw_input_path, 'r') as file:
-        content = file.read()
-        print("\n--- File Content ---")
-        print(content)
-except FileNotFoundError:
-    print(f"Error: The file at '{raw_input_path}' could not be found.")
-except PermissionError:
-    print("Error: You do not have permission to read this file.")
-except Exception as e:
-    print(f"An unexpected error occurred: {e}")
+if raw_input_path:
+    try:
+        with open(raw_input_path, 'r') as file:
+            content = file.read()
+            print("\n--- File Content ---")
+            print(content)
+    except FileNotFoundError:
+        print(f"Error: The file at '{raw_input_path}' could not be found.")
+    except PermissionError:
+        print("Error: You do not have permission to read this file.")
+    except Exception as e:
+        print(f"An unexpected error occurred: {e}")
+else:
+    print("Skipping mobile data input.")
 kiosk_data_path = input("Enter the path to the kiosk data file: ").strip()
 
 # Safely open and read the file
-try:
-    with open(kiosk_data_path, 'r') as file:
-        content = file.read()
-        print("\n--- File Content ---")
-        print(content)
-except FileNotFoundError:
-    print(f"Error: The file at '{kiosk_data_path}' could not be found.")
-except PermissionError:
-    print("Error: You do not have permission to read this file.")
-except Exception as e:
-    print(f"An unexpected error occurred: {e}")
+if kiosk_data_path:
+    try:
+        with open(kiosk_data_path, 'r') as file:
+            content = file.read()
+            print("\n--- File Content ---")
+            print(content)
+    except FileNotFoundError:
+        print(f"Error: The file at '{kiosk_data_path}' could not be found.")
+    except PermissionError:
+        print("Error: You do not have permission to read this file.")
+    except Exception as e:
+        print(f"An unexpected error occurred: {e}")
+else:
+    print("Skipping kiosk data input.")
 
 process_pipeline(raw_input_path, kiosk_data_path)
