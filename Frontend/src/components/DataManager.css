@@ -1,0 +1,94 @@
+.data-manager {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 24px;
+  margin: 20px 0;
+}
+
+.data-manager h2,
+.data-manager h3 {
+  color: #0f172a;
+}
+
+.data-upload-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.data-upload-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.data-upload-form input,
+.data-upload-form select {
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  font: inherit;
+}
+
+.import-table-container {
+  overflow-x: auto;
+}
+
+.import-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 16px;
+}
+
+.import-table th,
+.import-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.import-table th {
+  background: #f1f5f9;
+  font-size: 13px;
+}
+
+.import-delete-button {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.import-delete-button:hover:not(:disabled) {
+  background: #fecaca;
+}
+
+.data-manager button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.import-success,
+.import-error {
+  padding: 12px;
+  border-radius: 6px;
+  margin: 16px 0;
+}
+
+.import-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.import-error {
+  background: #fee2e2;
+  color: #991b1b;
+}

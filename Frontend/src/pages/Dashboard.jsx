@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import DiningCharts from "../components/Diningcharts";
 import "./Dashboard.css";
+import DataManager from "../components/DataManager";
 
 // helper function to get the CSRF token from cookies
 function getCsrfToken() {
@@ -21,11 +22,16 @@ export default function Dashboard({ isAdmin = false }) {
   const [rows, setRows] = useState([]);
   const [metaLoading, setMetaLoading] = useState(true);
   const [metaError, setMetaError] = useState("");
+  const [showDataManager, setShowDataManager] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
 
   // first useEffect fetches the restaurant names and available days from the backend API when the component mounts. It updates the state with the fetched data or sets an error message if the request fails.
   useEffect(() => {
     let cancelled = false;
+    setMetaLoading(true);
+    setMetaError("");
+    setRows([]);
     fetch("/api/order-meta/")
       .then((response) => { // response is a Javascript variable that represents the HTTP response from the fetch request. It contains information about the response, such as status code, headers, and the body of the response.
         if (!response.ok) throw new Error(`Database options request failed (${response.status})`);
@@ -46,7 +52,7 @@ export default function Dashboard({ isAdmin = false }) {
         }
       });
     return () => { cancelled = true; };
-  }, []); // empty dependency array means this runs once on mount
+  }, [refreshKey]); // empty dependency array means this runs once on mount
 
   // useEffect(() => {
   //   if (!neonData || !chartRef.current) return;
@@ -171,6 +177,12 @@ export default function Dashboard({ isAdmin = false }) {
             </div>
           </div>
           <nav className="dashboard-actions" aria-label="Account actions">
+            <button
+                className="button button-outline"
+                onClick={() => setShowDataManager(current => !current)}
+>
+                {showDataManager ? "Close Data Manager" : "Manage Data"}
+            </button>
             {isAdmin && <a className="button button-outline" href="/admin/">Admin</a>}
             <form className="dashboard-logout" action="/accounts/logout/" method="post">
               <input type="hidden" name="csrfmiddlewaretoken" value={csrfToken} />
@@ -178,6 +190,12 @@ export default function Dashboard({ isAdmin = false }) {
             </form>
           </nav>
         </header>
+        {showDataManager && (
+  <DataManager
+    csrfToken={csrfToken}
+    onDataChanged={() => setRefreshKey(current => current + 1)}
+  />
+)}
 
         {metaError && <div className="dashboard-alert" role="alert">Couldn't load database filters: {metaError}</div>}
 
@@ -219,6 +237,7 @@ export default function Dashboard({ isAdmin = false }) {
           <div className="loading-panel">Loading restaurant and date options from the database…</div>
         ) : (
           <DiningCharts
+            key={refreshKey}
             days={days}
             restaurants={restaurantNames}
             selected={selected}
