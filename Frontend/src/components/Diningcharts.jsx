@@ -3,6 +3,7 @@ import "chart.js/auto";
 import { Bar, Line } from "react-chartjs-2";
 import DateRangeSlider from "./Daterangeslider";
 import "./Diningcharts.css";
+import RestaurantHeatmap from "./RestaurantHeatmap";
 
 const COLORS = ["#0F2439", "#2D6A9F", "#C69214", "#5B829E", "#8C6D31", "#6F8796", "#B7A16A"];
 
@@ -121,29 +122,78 @@ export default function DiningCharts({ days, restaurants, selected, orderMethod,
         label: name,
         data: hours.map((hour) => totals.get(hour) || 0),
         backgroundColor: COLORS[index % COLORS.length],
-        borderRadius: 5,
-        borderSkipped: false,
+        borderColor: COLORS[index % COLORS.length],
+        tension: 0.3,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        borderWidth: 2,
+        fill: true,
       };
     });
     return { labels: hours.map(hourLabel), datasets };
   }, [rows, visibleRestaurants]);
 
-  const volumeByDayData = useMemo(() => {
-    const dateLabels = [...new Set(rows.map((row) => row.date))].sort();
-    const datasets = visibleRestaurants.map((name, index) => {
-      const totals = new Map();
-      rows.filter((row) => row.restaurant === name).forEach((row) => {
-        totals.set(row.date, (totals.get(row.date) || 0) + (Number(row.orders) || 0));
+  const volumeByWeekData = useMemo(() => {
+
+  // Find the Monday of the week for any given date
+  const getWeekStart = (date) => {
+    const d = new Date(date + "T00:00:00Z");
+    const day = d.getUTCDay();
+
+    d.setUTCDate(d.getUTCDate() - ((day + 6) % 7));
+
+    return d.toISOString().slice(0, 10);
+  };
+
+  // Create a sorted list of unique weeks
+  const weekLabels = [];
+
+  if (start && end) {
+    const current = new Date(
+      getWeekStart(start) + "T00:00:00Z"
+    );
+
+    const last = new Date(
+      getWeekStart(end) + "T00:00:00Z"
+    );
+
+    while (current <= last) {
+      weekLabels.push(current.toISOString().slice(0, 10));
+
+      current.setUTCDate(current.getUTCDate() + 7);
+    }
+  }
+
+  // Calculate weekly totals for each restaurant
+  const datasets = visibleRestaurants.map((name, index) => {
+    const totals = new Map();
+
+    rows.filter((row) => row.restaurant === name)
+      .forEach((row) => {
+        const week = getWeekStart(row.date);
+
+        totals.set(
+          week,
+          (totals.get(week) || 0) + (Number(row.orders) || 0)
+        );
       });
-      return {
-        label: name,
-        data: dateLabels.map((date) => totals.get(date) || 0),
-        backgroundColor: COLORS[index % COLORS.length],
-        borderRadius: 4,
-      };
-    });
-    return { labels: dateLabels, datasets };
-  }, [rows, visibleRestaurants]);
+
+    return {
+      label: name,
+      data: weekLabels.map((week) => totals.get(week) || 0),
+      backgroundColor: COLORS[index % COLORS.length],
+      borderColor: COLORS[index % COLORS.length],
+      tension: 0.2,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      borderWidth: 2,
+      fill: false,
+    };
+  });
+
+  return { labels: weekLabels, datasets };
+
+}, [rows, visibleRestaurants, start, end]);
 
   const bumpOptions = useMemo(() => ({
     ...baseOptions,
@@ -164,13 +214,46 @@ export default function DiningCharts({ days, restaurants, selected, orderMethod,
   }), []);
 
   const volumeOptions = useMemo(() => ({
-    ...baseOptions,
-    scales: {
-      ...baseOptions.scales,
-      x: { ...baseOptions.scales.x, stacked: true },
-      y: { ...baseOptions.scales.y, stacked: true, title: { display: true, text: "Orders" } },
+  ...baseOptions,
+  scales: {
+    ...baseOptions.scales,
+    x: {
+      ...baseOptions.scales.x,
+      ticks: {
+        ...baseOptions.scales.x.ticks,
+        autoSkip: false,
+        maxRotation: 0,
+        callback: function(value, index) {
+          const date = new Date(
+            this.getLabelForValue(value) + "T00:00:00Z"
+          );
+
+          const previousDate = index > 0
+            ? new Date(this.getLabelForValue(value - 1) + "T00:00:00Z")
+            : null;
+
+          // Only display a label when the month changes
+          if (!previousDate ||
+              date.getUTCMonth() !== previousDate.getUTCMonth()) {
+            return date.toLocaleDateString("en-US", {
+              month: "short",
+              timeZone: "UTC",
+            });
+          }
+
+          return "";
+        },
+      },
     },
-  }), []);
+    y: {
+      ...baseOptions.scales.y,
+      title: {
+        display: true,
+        text: "Weekly orders"
+      },
+    },
+  },
+}), []);
 
   const noSelection = selected.length === 0;
 
@@ -206,14 +289,32 @@ export default function DiningCharts({ days, restaurants, selected, orderMethod,
             <div className="chart-card-heading"><div><h3>Orders by hour</h3><p>Order volume across the selected date range</p></div><span className="chart-unit">ORDERS</span></div>
             <div className="chart-canvas"><Bar data={ordersByHourData} options={orderHourOptions} /></div>
           </article>
-          <article className="chart-card">
+          <article className="chart-card chart-card-wide">
             <div className="chart-card-heading"><div><h3>Average bump time by hour</h3><p>Weighted average by restaurant</p></div><span className="chart-unit">MINUTES</span></div>
             <div className="chart-canvas"><Line data={bumpChartData} options={bumpOptions} /></div>
           </article>
-          <article className="chart-card">
-            <div className="chart-card-heading"><div><h3>Order volume by day</h3><p>Daily totals by restaurant</p></div><span className="chart-unit">ORDERS</span></div>
-            <div className="chart-canvas"><Bar data={volumeByDayData} options={volumeOptions} /></div>
+          <article className="chart-card chart-card-wide">
+            <div className="chart-card-heading">
+              <div>
+                <h3>Order volume by week</h3>
+                <p>Weekly totals by restaurant</p>
+              </div>
+              <span className="chart-unit">ORDERS</span>
+            </div>
+
+            <div className="chart-canvas">
+              <Line
+                data={volumeByWeekData}
+                options={volumeOptions}
+              />
+            </div>
           </article>
+          <RestaurantHeatmap
+              rows={rows}
+              restaurants={visibleRestaurants}
+              start={start}
+              end={end}
+          />
         </div>
       )}
       {loading && <p className="refresh-note">Updating charts with your selected filters…</p>}

@@ -1,0 +1,70 @@
+.heatmap-container {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.restaurant-heatmap {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+
+.restaurant-heatmap th {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748B;
+  padding: 8px;
+  white-space: nowrap;
+}
+
+.restaurant-heatmap tbody th {
+  text-align: left;
+  padding-right: 12px;
+}
+
+.heatmap-cell {
+  height: 38px;
+  min-width: 52px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+  transition: opacity 0.15s ease;
+}
+
+.heatmap-cell:hover {
+  outline: 2px solid #64748B;
+  opacity: 0.85;
+}
+
+.heatmap-select {
+  padding: 8px 12px;
+  border: 1px solid #DCE3EB;
+  border-radius: 6px;
+  background: white;
+  color: #0F2439;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.heatmap-legend div {
+  width: 24px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.heatmap-legend span {
+  font-size: 11px;
+  color: #64748B;
+  margin: 0 5px;
+}
